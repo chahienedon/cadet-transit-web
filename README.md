@@ -1,120 +1,113 @@
-# CADET TRANSIT — Website (all pages)
+# CADET TRANSIT — Website & Client Portal
 
-Next.js 15 (App Router) + Tailwind CSS 3 + TypeScript. Three languages: Arabic (default, RTL), French and English.
+Multilingual corporate website and client area for **CADET TRANSIT**, a customs
+clearance and freight forwarding agency based in Dar El Beida, Algiers.
 
-## Run locally
+**Live site:** https://cadet-transit.vercel.app
+
+[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38BDF8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+
+---
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| **Trilingual** | Arabic (default, RTL), French and English — every page exists in all three under `/ar`, `/fr`, `/en` |
+| **Trade tools** | Import cost calculator (CIF → duty → VAT → landed cost in DZD), shipment tracking, Incoterms 2020 guide, customs document checklist, searchable glossary |
+| **Shipment tracking** | Clients enter a file number + 4-digit code; statuses are served from a published Google Sheet (no database) |
+| **Client portal** | Password-less sign-in by email link; a client sees only the files matching their address |
+| **Content** | Blog with article pages, legal pages, services detail pages, SEO metadata per page, sitemap and robots |
+| **SEO / i18n** | `hreflang` alternates, per-locale metadata, canonical URLs, structured sitemap |
+
+## Tech stack
+
+- **Next.js 15** (App Router) + **React 19**
+- **TypeScript** + **Tailwind CSS 3**
+- Custom lightweight i18n layer (`src/i18n`) — no external i18n dependency
+- Deployed on **Vercel** with Web Analytics (cookieless)
+
+## Getting started
 
 ```bash
 npm install
-npm run dev                  # http://localhost:3000 → redirects to /ar (or the browser's language)
-npm run build && npm start   # production
+npm run dev      # http://localhost:3000 → redirects to /ar (or browser language)
 ```
 
-## Pages (each in /ar, /fr, /en)
+Production build:
 
-| Path | Page |
-|---|---|
-| `/` | Home |
-| `/about` | About the company |
-| `/services` + `/services/{customs-clearance, trade-legal-consulting, freight-logistics}` | Services overview and 3 detail pages |
-| `/trade-tools` | Tools hub |
-| `/trade-tools/cost-calculator` | Import cost calculator: customs value (CIF), duty, additional duties, VAT and landed cost in DZD |
-| `/trade-tools/shipment-tracking` | Shipment tracking: CADET file status (`?ref=` prefills the file number) and carrier lookup (container/B/L, air waybill, parcel) across 35+ sea, air and road carriers listed in `src/content/tracking.ts` |
-| `/trade-tools/incoterms` | Interactive Incoterms® 2020 guide (`?rule=CIF` opens a rule) |
-| `/trade-tools/customs-checklist` | Customs document checklist (import/export, printable) |
-| `/trade-tools/glossary` | Searchable customs glossary |
-| `/trade-tools/consultation-request` | Consultation form (`?service=` preselects a service) |
-| `/blog` + `/blog/{slug}` | Blog with 3 articles |
-| `/contact` | Contact channels, form, map, hours |
-| `/privacy`, `/terms` | Legal pages |
-| anything else | Branded 404 inside the site layout |
-| `/sitemap.xml`, `/robots.txt` | SEO |
+```bash
+npm run build
+npm start
+```
 
-## Structure
+The site runs with **zero configuration**: tracking falls back to a demo file
+(`CT-2048` / pin `1234`) and `/portal` shows sample data.
+
+## Configuration
+
+Copy `.env.example` to `.env.local` and fill only what you need:
+
+| Variable | Purpose |
+| --- | --- |
+| `TRACKING_CSV_URL` | Published-as-CSV Google Sheet holding shipment statuses |
+| `PORTAL_SECRET` | Random value ≥ 32 chars, signs portal session cookies |
+| `RESEND_API_KEY` | [Resend](https://resend.com) key used to email sign-in links |
+| `PORTAL_EMAIL_FROM` | Sender address for those links |
+| `PORTAL_BASE_URL` | Public site URL used inside the sign-in link |
+| `PORTAL_DOCS_CSV_URL` | Published-as-CSV sheet of documents and invoices |
+
+**Tracking sheet columns** (first row):
+`ref, pin, mode, origin, destination, container, stage, eta, updated, note, email`
+
+- `mode`: `sea` | `air` | `road`
+- `stage`: `1` documents received → `7` delivered
+
+**Documents sheet columns:** `ref, kind, title, url, date, amount`
+(`kind` is `document` or `invoice`; `url` must start with `https://`).
+
+> Both published CSV links are readable by anyone who has the URL — treat them
+> as secrets and keep document links unguessable.
+
+## Project structure
 
 ```
 src/
-  app/[locale]/...          one folder per page (see table above)
-  app/[locale]/not-found.tsx + [...rest]/page.tsx   branded 404
+  app/[locale]/…            one folder per page (home, services, trade-tools, blog, portal, legal)
+  app/api/track/            shipment status endpoint
+  app/api/portal/…          login, verify, logout, demo
   app/sitemap.ts, robots.ts
-  components/               Header, Footer, PageHeader, IncotermsGuide, CustomsChecklist,
-                            GlossarySearch, RequestForm, PostCard, BlogCover, NotFoundView, ...
-  content/                  page text in 3 languages: about, services, tools, incoterms,
-                            glossary, forms, blog, legal
-  i18n/dictionaries/        shared text (menus, home page, footer)
-  lib/site.ts               phone, email, WhatsApp, website URL
+  components/               Header, Footer, calculator, tracker, checklist, glossary, forms…
+  content/                  all copy in the three languages (services, tools, glossary, blog, legal)
+  i18n/dictionaries/        shared strings (navigation, home, footer)
+  lib/site.ts               phone, email, WhatsApp, canonical URL
   lib/page.ts               per-page SEO metadata helper
 ```
 
 ## Forms
 
-There is no mail server yet. The consultation and contact forms validate the input, then let the visitor
-send the prepared request by email (opens their mail app to sarlcadet@yahoo.fr) or by WhatsApp.
-To receive submissions directly later, connect `RequestForm.tsx` to a service such as Formspree or an API route.
+There is no mail server. Forms validate input and then hand the prepared
+request to the visitor's mail client or WhatsApp. To collect submissions
+server-side, connect `RequestForm.tsx` to an API route or a service such as
+Formspree.
 
-## Shipment tracking data
+## Branding
 
-Clients enter a file number and a 4-digit tracking code. The site looks them up through `/api/track` (code in `src/lib/shipments.ts`).
+Colours live in `tailwind.config.ts` (`brand-700 #0C4A6F`, `brand-500 #19688F`,
+`accent-600 #D83538`). Replace `public/logo.svg` and `public/logo-white.svg`
+with the official files to re-brand; PNG works too — adjust the paths in
+`src/components/Logo.tsx`.
 
-- **Without setup**, one demo file is used (`CT-2048`, code `1234`) and the page shows that hint.
-- **To use real files**, create a Google Sheet with these columns in the first row:
-  `ref, pin, mode, origin, destination, container, stage, eta, updated, note, email`
-  - `mode`: `sea`, `air` or `road`
-  - `stage`: 1 documents received, 2 departed origin, 3 arrived in Algeria, 4 declaration lodged, 5 inspection, 6 customs release, 7 delivered
-  - `eta`, `updated`: dates as `2026-10-20`
-  - `note`: optional message shown to the client
-  Then File › Share › Publish to web › choose the sheet and **CSV**, copy the link, and set it as `TRACKING_CSV_URL`
-  (see `.env.example`). Changes in the sheet appear on the site within a minute, and the demo hint disappears.
-- Give each client their `ref` and `pin` when the file is opened. The code is never sent back to the browser.
+## Deployment
 
-The container tab needs no data: it recognises the shipping line from the first four letters and opens its tracking page.
+The project is linked to a Vercel project named `cadet-transit`. Import the
+repository on Vercel, set the environment variables above, and every push to
+`main` redeploys. Enable **Analytics** in the project settings for visitor
+counts.
 
-## Client area
+## License
 
-`/portal` lets a client see their files, documents and invoices after signing in with a link sent by email. There are no passwords and no database.
-
-- **Without setup** it shows a demo with sample data.
-- **To activate it**, set the five `PORTAL_*` / `RESEND_API_KEY` values in `.env.example` and `TRACKING_CSV_URL`.
-- A client sees every file whose `email` column contains their address. Several addresses are separated by `;`.
-- Documents and invoices come from a second published sheet with the columns `ref, kind, title, url, date, amount`. `kind` is `document` or `invoice`, and `url` must start with `https://`.
-- A sheet published as CSV can be read by anyone who has its link, so treat both links as secrets. Document links should not be guessable.
-
-## Analytics
-
-Visits are counted by Vercel Web Analytics (no cookies). Enable it in the Vercel project under Analytics.
-
-## Cost calculator
-
-Rates and texts are in `src/content/calculator.ts` (duty bands 0/5/15/30 %, VAT 19/9/0 %, insurance estimate 0.5 %).
-The result is an estimate; the page says so and links to a quote request.
-
-## Blog
-
-Articles live in `src/content/blog.ts`. To add one: add a slug to `postSlugs`, its date/category in `meta`,
-and its text in the three languages. It appears automatically on /blog and in the sitemap.
-
-## Website address
-
-Set the real domain in `src/lib/site.ts` (`url`); it is used for canonical links, sitemap and sharing.
-
-## Replacing the logo
-
-Put the official files in `public/` with the same names:
-- `logo.svg` (colour, for the white header)
-- `logo-white.svg` (white version, for the dark footer)
-
-PNG also works: change the two paths in `src/components/Logo.tsx`.
-
-## Brand colours
-
-| Token | Hex | Use |
-|---|---|---|
-| brand-700 | #0C4A6F | dark blue, headings |
-| brand-500 | #19688F | main blue, links, icons |
-| brand-300 | #2A86B5 | gradient start |
-| brand-950 | #041E2E | top bar, hero and footer background |
-| accent-600 | #D83538 | red, primary CTA buttons only |
-
-## Notes
-
-- Working hours default to Sunday–Thursday 08:00–16:30, Friday–Saturday closed. Change them in the dictionaries.
+Distributed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE).
